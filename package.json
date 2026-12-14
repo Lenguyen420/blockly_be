@@ -1,0 +1,34 @@
+{
+  "name": "blockly-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend Blockly với Express và MongoDB",
+  "type": "module",
+  "main": "src/main.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.js",
+    "dev": "nodemon scripts/start-local.js",
+    "start:local": "node scripts/start-local.js",
+    "start:dev": "npm run dev",
+    "server": "npm run dev",
+    "build": "node scripts/check.cjs",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "format": "prettier --write src scripts test",
+    "format:check": "prettier --check src scripts test"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.24.8",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.2.0",
+    "nodemon": "^3.1.10",
+    "prettier": "^3.9.10"
+  }
+}
