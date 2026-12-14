@@ -1,5 +1,15 @@
 {
-  "watch": ["src", "scripts/start-local.js", ".env"],
-  "ext": "js,json,env",
+  "watch": [
+    "src",
+    "scripts/start-local.js",
+    ".env",
+    "../kido_code_blockly/src/services/compiler/compiler.service.ts",
+    "../kido_code_blockly/src/services/compiler/server",
+    "../kido_code_blockly/src/configs",
+    "../kido_code_blockly/src/core/ir",
+    "../kido_code_blockly/src/core/generators",
+    "../kido_code_blockly/src/core/connection/ble-protocol.ts"
+  ],
+  "ext": "js,json,env,ts",
   "signal": "SIGTERM"
 }

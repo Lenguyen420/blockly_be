@@ -11,6 +11,7 @@ import { createApiRateLimiter } from "./middlewares/rateLimit.js";
 import { createStudioModels } from "./models/studioModels.js";
 import appRouter from "./routers/appRouter.js";
 import { DeviceService } from "./services/deviceService.js";
+import { createFirmwareService } from "./services/firmwareService.js";
 import {
   createDashboardService,
   createProjectService,
@@ -21,6 +22,7 @@ export async function createApp(config = loadEnvironment()) {
   try {
     const models = createStudioModels(connection);
     await Promise.all(Object.values(models).map((model) => model.init()));
+    const firmware = createFirmwareService(config.firmware);
     const services = {
       projects: createProjectService(models.projects),
       devices: new DeviceService(models.devices),
@@ -30,11 +32,16 @@ export async function createApp(config = loadEnvironment()) {
     app.disable("x-powered-by");
     if (config.trustProxyHops) app.set("trust proxy", config.trustProxyHops);
     app.locals.db = connection;
+    app.locals.firmware = firmware;
     app.use(helmet());
     app.use(cors(corsOptions(config)));
     app.get("/livez", (_req, res) => res.json({ status: "ok" }));
     app.get("/readyz", healthController);
-    app.use("/api/v1", createApiRateLimiter(), appRouter(services));
+    app.use(
+      "/api/v1",
+      createApiRateLimiter(),
+      appRouter(services, firmware, config.corsOrigins),
+    );
     app.use((_req, res) => {
       res.status(404).json({ statusCode: 404, message: "Không tìm thấy API." });
     });
@@ -57,6 +64,7 @@ export function listen(app, port, host) {
 }
 
 export async function closeApp(app, server) {
+  const firmware = app.locals.firmware.close();
   try {
     if (server) {
       const timeout = setTimeout(() => server.closeAllConnections(), 10000);
@@ -70,6 +78,7 @@ export async function closeApp(app, server) {
       }
     }
   } finally {
+    await firmware;
     await app.locals.db.close();
   }
 }

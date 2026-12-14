@@ -37,5 +37,15 @@ export function loadEnvironment() {
       env.VERCEL === "1" ? 1 : integerSetting("TRUST_PROXY_HOPS", 0, 0, 10),
     port: integerSetting("PORT", 4001, 0, 65535),
     host: env.HOST || "127.0.0.1",
+    firmware: {
+      enabled: env.KIDO_FIRMWARE_ENABLED === "1" && env.VERCEL !== "1",
+      root: env.KIDO_COMPILER_ROOT?.trim(),
+      timeoutMs: integerSetting(
+        "KIDO_FIRMWARE_TIMEOUT_MS",
+        600000,
+        10000,
+        1800000,
+      ),
+    },
   };
 }

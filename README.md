@@ -77,6 +77,7 @@ Dữ liệu API dùng các kiểu của `kido_code_blockly/src/types/studio.ts`.
 | GET, POST | `/api/v1/devices/:id/telemetry` | Đọc lịch sử hoặc gửi mẫu dữ liệu của kênh |
 | GET, POST | `/api/v1/devices/:id/commands` | Đọc lịch sử hoặc gửi lệnh mô phỏng |
 | POST | `/api/v1/devices/:id/snapshot` | Lấy mẫu các kênh đọc được của thiết bị đang online |
+| POST | `/api/v1/firmware/compile` | Biên dịch IR Blockly thành ảnh flash ESP32 và trả nhật ký NDJSON |
 
 ### Quy ước
 
@@ -87,7 +88,17 @@ Dữ liệu API dùng các kiểu của `kido_code_blockly/src/types/studio.ts`.
 - `POST /devices` cần `name` và `boardId` (`esp32-devkit-v1` hoặc `esp32-s3`, theo trình quản lý thiết bị mô phỏng của frontend). Dùng `PATCH /devices/:id` để đổi `status` hoặc thay mảng `channels`. Xóa thiết bị cũng xóa lịch sử của thiết bị đó.
 - `POST /dashboards` cần `name` và `deviceId`. Dùng `PATCH /dashboards/:id` với `widgets` hoặc `layouts` để lưu thay đổi. Gửi toàn bộ mảng hoặc map tương ứng của trường muốn sửa.
 - Telemetry và lệnh nhận `{ channelId, value }`. Có thể gửi các trường của kiểu `Telemetry` hoặc `Command` để giữ ID và mốc thời gian từ client. Dùng lại `id` hoặc `commandId` với cùng dữ liệu để gửi lại an toàn trong thời gian bản ghi còn trong lịch sử. Lịch sử giữ 60 lệnh gần nhất mỗi thiết bị và 60 mẫu nhận gần nhất mỗi kênh.
-- Lệnh mô phỏng trả `{ data: { commandId, status, reportedValue?, error? } }`. Lệnh hết hạn trả trạng thái `expired`. Điều khiển USB/Bluetooth và công cụ biên dịch cục bộ hoạt động qua luồng hiện có của frontend.
+- Lệnh mô phỏng trả `{ data: { commandId, status, reportedValue?, error? } }`. Lệnh hết hạn trả trạng thái `expired`.
+
+### Biên dịch firmware trên backend Windows
+
+1. Cài ESP-IDF 5.5.4 hoặc PlatformIO Core trên máy chạy backend. Đặt repo `kido_code_blockly` cùng cấp với `blockly_be`. Dùng `KIDO_COMPILER_ROOT` nếu repo nằm ở đường dẫn khác. Với PlatformIO, đặt `esp32_Devkit_M1` cạnh repo `kido_code_blockly`.
+2. Đặt `KIDO_FIRMWARE_ENABLED=1` trong `.env` và khởi động lại backend. Nếu cần, đặt `KIDO_ESPRESSIF_ROOT`, `KIDO_PIO_EXE` hoặc `KIDO_POWERSHELL_EXE` để trỏ đến toolchain.
+3. Cấu hình URL backend trong frontend và thêm origin của frontend vào `CORS_ORIGINS`. Bật chức năng biên dịch trên máy Windows trong mạng tin cậy. Cấu hình Docker Linux và Vercel phục vụ API Studio.
+
+`POST /api/v1/firmware/compile` nhận JSON `{ board, compiler, program }`. Bo mạch hợp lệ gồm `esp32-devkit-v1`, `esp32-s3` và `esp32-c3`. Trình biên dịch gồm `esp-idf` (mặc định) hoặc `platformio`. `program` là IR Blockly phiên bản 1. Giới hạn request là 512 KiB. Backend chạy một lượt build tại một thời điểm và trả 409 khi trình biên dịch đang bận.
+
+Phản hồi `application/x-ndjson` gửi các sự kiện `timing` và `line`, kết thúc bằng `success` chứa mảng ảnh firmware hoặc `error` chứa mã và thông báo lỗi. Mỗi ảnh có địa chỉ flash, dữ liệu Base64 và mã kiểm tra. Trình duyệt dùng ảnh này để nạp USB hoặc Bluetooth OTA.
 
 ### Thử tạo dự án
 
