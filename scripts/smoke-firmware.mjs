@@ -6,13 +6,9 @@ import { Readable } from "node:stream";
 const base = process.env.SMOKE_FIRMWARE_URL ?? "http://127.0.0.1:3050/api/v1";
 const board = process.env.SMOKE_FIRMWARE_BOARD ?? "esp32-devkit-v1";
 const origin = process.env.SMOKE_ORIGIN;
-const authorization = process.env.SMOKE_BASIC_AUTH;
+
 const headers = { "Content-Type": "application/json" };
 if (origin) headers.Origin = origin;
-if (authorization)
-  headers.Authorization =
-    "Basic " + Buffer.from(authorization).toString("base64");
-
 const marker = "blockly-smoke-" + randomUUID();
 const program = {
   version: 1,
@@ -21,9 +17,14 @@ const program = {
 };
 
 async function compile(compiler) {
-  const response = await fetch(base.replace(/\/$/, "") + "/firmware/compile", {
+  const guest = await fetch(base.replace(/\/$/, "") + "/firmware/guest-token", {
     method: "POST",
     headers,
+  });
+  assert.equal(guest.status, 200);
+  const response = await fetch(base.replace(/\/$/, "") + "/firmware/compile", {
+    method: "POST",
+    headers: { ...headers, "X-Guest-Token": (await guest.json()).token },
     body: JSON.stringify({ board, compiler, program }),
     signal: AbortSignal.timeout(2_100_000),
   });

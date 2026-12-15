@@ -136,3 +136,95 @@ test("firmware API trả NDJSON và lỗi HTTP đúng hợp đồng", async (t) 
   );
   assert.deepEqual(events.at(-1).firmware, [image]);
 });
+
+test("Guest Mode tự cấp token, kiểm tra thời hạn và giới hạn theo IP", async (t) => {
+  const { createFirmwareWorker } = await import("../src/firmware-worker.js");
+  const { listen } = await import("../src/main.js");
+  const origin = "https://kidocodeblockly.vercel.app";
+  let builds = 0;
+  const app = createFirmwareWorker(
+    {
+      available: true,
+      async start(_body, emit) {
+        builds++;
+        emit({ type: "success", firmware: [] });
+      },
+    },
+    { corsOrigins: origin, trustProxyHops: 1, rateLimit: 5 },
+  );
+  const server = await listen(app, 0, "127.0.0.1");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base =
+    "http://127.0.0.1:" + server.address().port + "/api/v1/firmware/";
+  const post = (path, extra = {}) =>
+    fetch(base + path, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "192.0.2.2",
+        ...extra,
+      },
+      body: "{}",
+    });
+  const legacy = await post("compile");
+  assert.equal(legacy.status, 200);
+  assert.ok(legacy.headers.get("X-Guest-Token"));
+  const guest = await post("guest-token");
+  const { token, expiresAt } = await guest.json();
+  assert.equal(guest.headers.get("Cache-Control"), "no-store");
+  assert.ok(Math.abs(expiresAt - Date.now() / 1000 - 300) < 2);
+  const headers = { "X-Guest-Token": token };
+  assert.equal((await post("compile", headers)).status, 200);
+  assert.equal(
+    (await post("compile", { ...headers, "X-Forwarded-For": "192.0.2.3" }))
+      .status,
+    401,
+  );
+  assert.equal(
+    (await post("compile", { "X-Guest-Token": token + "x" })).status,
+    401,
+  );
+  const clock = t.mock.method(Date, "now", () => expiresAt * 1000);
+  assert.equal((await post("compile", { ...headers })).status, 401);
+  clock.mock.restore();
+  assert.equal(builds, 2);
+  for (let i = 0; i < 5; i++) await post("guest-token");
+  assert.equal((await post("compile")).status, 429);
+});
+
+test("Hàng đợi chỉ chạy một build, từ chối khi đầy và hết hạn", async (t) => {
+  const fs = require("node:fs/promises");
+  const path = require("node:path");
+  const { createFirmwareService } =
+    await import("../src/services/firmwareService.js");
+  const root = await fs.mkdtemp(
+    path.join(require("node:os").tmpdir(), "blockly-queue-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const dir = path.join(root, "src/services/compiler/server");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(root, "tsconfig.json"), "{}");
+  await fs.writeFile(
+    path.join(dir, "firmware-compiler.ts"),
+    "export function createFirmwareCompiler(){return {start: (job) => job()}}",
+  );
+  const service = createFirmwareService({
+    enabled: true,
+    root,
+    queueSize: 1,
+    queueTimeoutMs: 40,
+  });
+  await service.prepare();
+  const active = service.start(
+    () => new Promise((resolve) => setTimeout(resolve, 120)),
+  );
+  const queued = service.start(() => assert.fail("queued build started"));
+  await assert.rejects(
+    service.start(() => {}),
+    { code: "busy" },
+  );
+  await assert.rejects(queued, { code: "busy" });
+  await active;
+  await service.close();
+});

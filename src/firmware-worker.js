@@ -17,7 +17,9 @@ export function createFirmwareWorker(
   const app = express();
   app.disable("x-powered-by");
   if (trustProxyHops) app.set("trust proxy", trustProxyHops);
-  app.use(helmet(), cors(corsOptions({ corsOrigins })));
+  const options = corsOptions({ corsOrigins });
+  options.exposedHeaders.push("X-Guest-Token");
+  app.use(helmet(), cors(options));
   app.get("/livez", (_req, res) => res.json({ status: "ok" }));
   app.get(["/readyz", "/api/v1/health"], (_req, res) => {
     res
@@ -31,7 +33,7 @@ export function createFirmwareWorker(
   app.use(
     "/api/v1/firmware",
     createRateLimiter(rateLimit),
-    firmwareRouter(service, corsOrigins),
+    firmwareRouter(service, corsOrigins, true),
   );
   app.use((_req, res) =>
     res.status(404).json({ statusCode: 404, message: "Không tìm thấy API." }),
@@ -42,7 +44,7 @@ export function createFirmwareWorker(
 
 async function start() {
   const service = createFirmwareService({
-    enabled: true,
+    enabled: process.env.KIDO_FIRMWARE_ENABLED !== "0",
     root: process.env.KIDO_COMPILER_ROOT,
     queueSize: integerSetting("KIDO_FIRMWARE_QUEUE_SIZE", 4, 0, 32),
     queueTimeoutMs: integerSetting(
@@ -58,7 +60,7 @@ async function start() {
       1800000,
     ),
   });
-  await service.prepare();
+  if (service.available) await service.prepare();
   const app = createFirmwareWorker(service, {
     corsOrigins:
       process.env.CORS_ORIGINS || "https://kidocodeblockly.vercel.app",

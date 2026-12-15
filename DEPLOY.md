@@ -5,7 +5,7 @@
 | Studio API | https://api.blockly.skilltripx.com.vn/api/v1 | `127.0.0.1:3000` |
 | Firmware API | https://firmware.blockly.skilltripx.com.vn/api/v1 | `127.0.0.1:3050` |
 
-Compose chạy hai service từ cùng checkout backend. MongoDB vẫn dùng database và collection hiện tại qua `MONGODB_URI`. Firmware chạy dưới người dùng riêng, trên bridge riêng, với firewall chặn kết nối do compiler khởi tạo tới VPS, MongoDB và Internet. Hai cổng Docker chỉ mở trên loopback. Nginx xác thực HTTP Basic qua HTTPS và loại bỏ header xác thực, cookie trước khi chuyển request.
+Compose chạy hai service từ cùng checkout backend. MongoDB vẫn dùng database và collection hiện tại qua `MONGODB_URI`. Firmware chạy dưới người dùng riêng, trên bridge riêng, với firewall chặn kết nối do compiler khởi tạo tới VPS, MongoDB và Internet. Hai cổng Docker chỉ mở trên loopback. Nginx dùng HTTP Basic cho API dữ liệu và [Guest Mode](FIRMWARE-API.md) cho firmware và loại bỏ header xác thực, cookie trước khi chuyển request.
 
 ## 1. Chuẩn bị VPS và DNS
 
@@ -119,7 +119,7 @@ sudo systemctl enable --now certbot.timer
 sudo certbot renew --dry-run
 ```
 
-Dùng `htpasswd -B` khi thêm hoặc đổi tài khoản sau lần tạo file đầu tiên. Các health endpoint công khai trả trạng thái dịch vụ. Các đường dẫn nghiệp vụ yêu cầu xác thực. Preflight CORS `OPTIONS` đi qua để Express có thể trả header theo allowlist. [HTTPS trên Ubuntu](https://ubuntu.com/os/docs/latest/how-to/security/certificates/obtain-tls-certificates/)
+Dùng `htpasswd -B` khi thêm hoặc đổi tài khoản sau lần tạo file đầu tiên. Các health endpoint công khai trả trạng thái dịch vụ. Các đường dẫn dữ liệu yêu cầu xác thực. Firmware tự cấp guest token. Preflight CORS `OPTIONS` đi qua để Express có thể trả header theo allowlist. [HTTPS trên Ubuntu](https://ubuntu.com/os/docs/latest/how-to/security/certificates/obtain-tls-certificates/)
 
 ## 5. Kết nối Studio và kiểm tra
 
@@ -153,7 +153,7 @@ location / {
 }
 ```
 
-Nếu frontend gọi trực tiếp hai domain API từ origin khác, frontend cần tích hợp xác thực cho request cross-origin. Giữ mật khẩu và token máy chủ ngoài biến `NEXT_PUBLIC_*` và ngoài bundle frontend. Hai URL HTTPS ở đầu tài liệu dùng được cho CLI với HTTP Basic.
+Nếu frontend gọi trực tiếp hai domain API từ origin khác, frontend cần tích hợp xác thực cho request cross-origin. Giữ mật khẩu và token máy chủ ngoài biến `NEXT_PUBLIC_*` và ngoài bundle frontend. Chỉ API dữ liệu dùng HTTP Basic. Xem [contract Guest Mode](FIRMWARE-API.md).
 
 ```sh
 origin=https://kidocodeblockly.vercel.app
@@ -184,15 +184,12 @@ Chạy sau mỗi lần đổi image. Script gửi IR mới, yêu cầu cache mis
 )
 ```
 
-Kiểm tra thêm HTTP Basic và streaming NDJSON qua HTTPS từ máy có Node.js 22. Sau đó mở Studio trên trình duyệt có quyền Web Serial/Web Bluetooth và thử nạp USB và Bluetooth OTA trên bo mạch thật trước khi chuyển client production.
+Kiểm tra thêm guest token và streaming NDJSON qua HTTPS từ máy có Node.js 22. Sau đó mở Studio trên trình duyệt có quyền Web Serial/Web Bluetooth và thử nạp USB và Bluetooth OTA trên bo mạch thật trước khi chuyển client production.
 
 ```bash
-read -rsp 'HTTP Basic password: ' blockly_password; printf '\n'
-SMOKE_BASIC_AUTH="studio:$blockly_password" \
 SMOKE_ORIGIN=https://kidocodeblockly.vercel.app \
 SMOKE_FIRMWARE_URL=https://firmware.blockly.skilltripx.com.vn/api/v1 \
 node scripts/smoke-firmware.mjs
-unset blockly_password
 ```
 
 ## 6. Cập nhật và quay lui
@@ -216,3 +213,17 @@ sudo docker compose logs --tail=100 api firmware
 Chạy lại kiểm tra health, egress và build thật ở trên. Khi chỉnh file Nginx hoặc firewall, cài lại các file tương ứng ở bước 3 và 4, chạy `sudo systemctl restart blockly-firmware-firewall.service` hoặc `sudo nginx -t && sudo systemctl reload nginx`.
 
 Để quay lui, checkout hai revision đã lưu, giữ `.env`, sau đó chạy `sudo docker compose build` và `sudo docker compose up -d --wait`. Nếu đã thay cấu hình Nginx hoặc firewall, cài lại file từ revision tương ứng và kiểm tra trước khi mở lưu lượng.
+
+## Chạy tạm khi chưa có toolchain
+
+Chỉ dùng khi chưa thể build image compiler. Compose 2.24.4 trở lên hỗ trợ file override này. Worker trả 503 cho readyz và compile, vẫn cấp token để kiểm tra tích hợp FE.
+
+```sh
+docker compose -f docker-compose.yml -f deploy/firmware/guest-only.yml up -d --build --no-deps firmware
+```
+
+Khi đã đủ dung lượng và firewall hoạt động, chuyển sang image đầy đủ bằng lệnh sau.
+
+```sh
+docker compose up -d --build --no-deps firmware
+```

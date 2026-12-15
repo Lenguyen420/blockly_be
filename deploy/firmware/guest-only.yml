@@ -1,0 +1,13 @@
+# Temporary HTTP worker for hosts without the toolchains. /readyz stays 503.
+services:
+  firmware:
+    image: blockly-firmware-guest
+    build: !override
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "src/firmware-worker.js"]
+    read_only: true
+    environment:
+      KIDO_FIRMWARE_ENABLED: "0"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/livez').then(r=>{if(!r.ok)process.exitCode=1})"]
