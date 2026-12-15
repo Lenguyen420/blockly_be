@@ -1,0 +1,12 @@
+[Unit]
+Description=Restrict network access from the Blockly firmware container
+After=nftables.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/blockly-firmware.nft
+RemainAfterExit=yes
+
+[Install]
+RequiredBy=docker.service

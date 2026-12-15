@@ -13,12 +13,20 @@ export class FirmwareUnavailableError extends Error {
 }
 
 export function createFirmwareService(config) {
-  const available = Boolean(
+  const enabled = Boolean(
     config?.enabled && ["linux", "win32"].includes(process.platform),
   );
   const shutdown = new AbortController();
+  const queue = new Set();
   let loading;
   let activeBuild;
+
+  function busy() {
+    return Object.assign(
+      new Error("Trình biên dịch đang bận. Vui lòng thử lại."),
+      { code: "busy" },
+    );
+  }
 
   function load() {
     loading ??= (async () => {
@@ -53,27 +61,67 @@ export function createFirmwareService(config) {
     return loading;
   }
 
+  async function run(input, emit, signal) {
+    signal?.throwIfAborted();
+    const compiler = await load();
+    shutdown.signal.throwIfAborted();
+    signal?.throwIfAborted();
+    await compiler.start(input, emit);
+  }
+
+  function dispatch() {
+    if (activeBuild || shutdown.signal.aborted) return;
+    const next = queue.values().next().value;
+    if (!next) return;
+    next.remove();
+    activeBuild = run(next.input, next.emit, next.signal).finally(() => {
+      activeBuild = undefined;
+      dispatch();
+    });
+    activeBuild.then(next.resolve, next.reject);
+  }
+
   return {
-    available,
+    get available() {
+      return enabled && !shutdown.signal.aborted;
+    },
     async prepare() {
-      if (!available) throw new FirmwareUnavailableError();
+      if (!enabled || shutdown.signal.aborted)
+        throw new FirmwareUnavailableError();
       await load();
     },
-    async start(input, emit) {
-      if (!available || shutdown.signal.aborted)
+    async start(input, emit, signal) {
+      if (!enabled || shutdown.signal.aborted)
         throw new FirmwareUnavailableError();
-      const compiler = await load();
-      if (shutdown.signal.aborted) throw new FirmwareUnavailableError();
-      const job = compiler.start(input, emit);
-      activeBuild = job;
-      try {
-        await job;
-      } finally {
-        if (activeBuild === job) activeBuild = undefined;
-      }
+      signal?.throwIfAborted();
+      if (activeBuild && queue.size >= (config.queueSize ?? 0)) throw busy();
+      return new Promise((resolve, reject) => {
+        const job = { input, emit, signal, resolve, reject, remove, cancel };
+        const deadline = setTimeout(
+          () => cancel(busy()),
+          config.queueTimeoutMs ?? 120000,
+        );
+        deadline.unref();
+        function remove() {
+          clearTimeout(deadline);
+          signal?.removeEventListener("abort", disconnect);
+          queue.delete(job);
+        }
+        function cancel(error) {
+          remove();
+          reject(error);
+        }
+        function disconnect() {
+          cancel(signal.reason);
+        }
+        signal?.addEventListener("abort", disconnect, { once: true });
+        queue.add(job);
+        dispatch();
+      });
     },
     async close() {
-      shutdown.abort();
+      shutdown.abort(new FirmwareUnavailableError());
+      for (const job of queue) job.cancel(shutdown.signal.reason);
       await activeBuild?.catch(() => {});
     },
   };

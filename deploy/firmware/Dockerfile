@@ -25,12 +25,16 @@ RUN useradd --system --create-home kido \
 COPY --from=studio --chown=kido:kido tsconfig.json /opt/kido/kido_code_blockly/
 COPY --from=studio --chown=kido:kido src/ /opt/kido/kido_code_blockly/src/
 COPY --from=studio --chown=kido:kido firmware/esp32/CMakeLists.txt firmware/esp32/kido-ota.csv firmware/esp32/sdkconfig.defaults /opt/kido/kido_code_blockly/firmware/esp32/
-COPY --from=studio --chown=kido:kido firmware/esp32/main/ /opt/kido/kido_code_blockly/firmware/esp32/main/
+COPY --from=studio --chown=kido:kido firmware/esp32/main/CMakeLists.txt firmware/esp32/main/main.cpp firmware/esp32/main/*.hpp /opt/kido/kido_code_blockly/firmware/esp32/main/
 COPY --chown=kido:kido deploy/firmware/pio/ /opt/kido/esp32_Devkit_M1/
 RUN cp /opt/kido/kido_code_blockly/firmware/esp32/kido-ota.csv /opt/kido/esp32_Devkit_M1/kido-ota.csv \
     && chown -R kido:kido /opt/kido/esp32_Devkit_M1 /opt/kido/kido_code_blockly /opt/kido/pio-core
 
 USER kido
-RUN "$KIDO_PIO_EXE" pkg install --project-dir /opt/kido/esp32_Devkit_M1
+# A first build installs tools and Python dependencies that pkg install alone can miss.
+RUN for board in esp32dev esp32-s3-devkitm-1 esp32-c3-devkitm-1; do \
+      "$KIDO_PIO_EXE" run --project-dir /opt/kido/esp32_Devkit_M1 --environment "$board" --jobs 2 || exit 1; \
+    done \
+    && rm -rf /opt/kido/esp32_Devkit_M1/.pio/build
 EXPOSE 4001
 CMD ["node", "src/firmware-worker.js"]

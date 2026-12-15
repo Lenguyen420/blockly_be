@@ -92,6 +92,8 @@ Dữ liệu API dùng các kiểu của `kido_code_blockly/src/types/studio.ts`.
 
 ### Dịch vụ biên dịch firmware từ xa
 
+Xem [DEPLOY.md](DEPLOY.md) để triển khai cả hai dịch vụ trên VPS Ubuntu với HTTPS và xác thực.
+
 API Studio hiện tại trên Vercel tiếp tục phục vụ dữ liệu MongoDB. Dịch vụ biên dịch là container riêng, có ESP-IDF 5.5.4 và PlatformIO Core. Container chỉ nhận IR Blockly và không yêu cầu `MONGODB_URI`.
 
 Đặt hai checkout `blockly_be` và `kido_code_blockly` cùng cấp trên máy chủ hoặc trong pipeline xây dựng image. Từ checkout backend:

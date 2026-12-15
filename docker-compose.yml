@@ -1,0 +1,76 @@
+name: blockly
+
+x-service: &service
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/readyz',{signal:AbortSignal.timeout(3000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+
+services:
+  api:
+    <<: *service
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports: ["127.0.0.1:3000:4001"]
+    networks: [api]
+    environment:
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI}
+      MONGODB_DNS_SERVERS: ${MONGODB_DNS_SERVERS:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
+      TRUST_PROXY_HOPS: "1"
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
+      RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-20000}
+      ENFORCE_WRITE_ORIGINS: "1"
+      KIDO_FIRMWARE_ENABLED: "0"
+    read_only: true
+    cpus: "${API_CPUS:-1}"
+    mem_limit: ${API_MEMORY:-512m}
+    pids_limit: 128
+
+  firmware:
+    <<: *service
+    build:
+      context: .
+      dockerfile: deploy/firmware/Dockerfile
+      additional_contexts:
+        studio: ${STUDIO_BUILD_CONTEXT:-../kido_code_blockly}
+    ports: ["127.0.0.1:3050:4001"]
+    networks: [firmware]
+    dns: [192.0.2.1]
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
+      TRUST_PROXY_HOPS: "1"
+      FIRMWARE_RATE_LIMIT_PER_MINUTE: ${FIRMWARE_RATE_LIMIT_PER_MINUTE:-10}
+      RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-20000}
+      KIDO_FIRMWARE_QUEUE_SIZE: ${KIDO_FIRMWARE_QUEUE_SIZE:-4}
+      KIDO_FIRMWARE_QUEUE_TIMEOUT_MS: ${KIDO_FIRMWARE_QUEUE_TIMEOUT_MS:-120000}
+      KIDO_FIRMWARE_TIMEOUT_MS: ${KIDO_FIRMWARE_TIMEOUT_MS:-600000}
+      PLATFORMIO_RUN_JOBS: "${FIRMWARE_BUILD_JOBS:-2}"
+      PLATFORMIO_SETTING_ENABLE_TELEMETRY: "no"
+      PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL: "0"
+      CCACHE_MAXSIZE: 1G
+    tmpfs:
+      - /tmp:size=256m,mode=1777,nosuid,nodev
+    cpus: "${FIRMWARE_CPUS:-2}"
+    cpuset: "${FIRMWARE_CPUSET:-0-1}"
+    mem_limit: ${FIRMWARE_MEMORY:-4g}
+    pids_limit: 256
+    stop_grace_period: 20s
+
+networks:
+  api:
+  firmware:
+    driver_opts:
+      com.docker.network.bridge.name: br-blockly-fw

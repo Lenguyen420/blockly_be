@@ -6,4 +6,12 @@
 !Dockerfile
 !deploy/
 !deploy/firmware/
-!deploy/firmware/**
+!deploy/firmware/pio/
+!deploy/firmware/pio/platformio.ini
+!deploy/firmware/pio/CMakeLists.txt
+!deploy/firmware/pio/firmware-manifest.py
+!deploy/firmware/pio/config/
+!deploy/firmware/pio/config/*.defaults
+!deploy/firmware/pio/src/
+!deploy/firmware/pio/src/CMakeLists.txt
+!deploy/firmware/pio/src/main.cpp

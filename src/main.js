@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import { corsOptions } from "./config/cors.js";
+import { corsOptions, protectBrowserWrites } from "./config/cors.js";
 import connectDB from "./config/database.js";
 import { loadEnvironment } from "./config/environment.js";
 import healthController from "./controllers/healthController.js";
@@ -37,6 +37,9 @@ export async function createApp(config = loadEnvironment()) {
     app.use(cors(corsOptions(config)));
     app.get("/livez", (_req, res) => res.json({ status: "ok" }));
     app.get("/readyz", healthController);
+    if (config.protectBrowserWrites) {
+      app.use("/api/v1", protectBrowserWrites(config.corsOrigins));
+    }
     app.use(
       "/api/v1",
       createApiRateLimiter(),

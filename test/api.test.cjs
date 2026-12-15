@@ -18,6 +18,7 @@ test("API kết nối MongoDB qua MONGODB_URI", async (t) => {
 
   process.env.MONGODB_URI = mongo.getUri("blockly_test");
   process.env.CORS_ORIGINS = "http://localhost:3000";
+  process.env.ENFORCE_WRITE_ORIGINS = "1";
   app = await createApp();
   assert.equal(app.locals.db.name, "blockly_test");
   const ping = await app.locals.db.db.command({ ping: 1 });
@@ -37,6 +38,16 @@ test("API kết nối MongoDB qua MONGODB_URI", async (t) => {
     status: "ok",
     service: "blockly-backend",
   });
+
+  const unauthorizedOrigin = await fetch(base + "/api/v1/projects", {
+    method: "POST",
+    headers: { Origin: "https://unknown.example" },
+  });
+  assert.equal(unauthorizedOrigin.status, 403);
+  assert.equal(
+    unauthorizedOrigin.headers.get("Access-Control-Allow-Origin"),
+    null,
+  );
 
   for (const path of ["/api/v1/auth/admin-login", "/api/v1/auth/register"]) {
     const response = await fetch(base + path, { method: "POST" });

@@ -1,3 +1,4 @@
+# Studio API image. The isolated compiler has its own Dockerfile in deploy/firmware.
 FROM node:22-bookworm-slim
 WORKDIR /app
 COPY package.json package-lock.json ./

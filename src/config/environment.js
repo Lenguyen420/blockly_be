@@ -33,6 +33,7 @@ export function loadEnvironment() {
     mongoDnsServers,
     corsOrigins:
       env.CORS_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000",
+    protectBrowserWrites: env.ENFORCE_WRITE_ORIGINS === "1",
     trustProxyHops:
       env.VERCEL === "1" ? 1 : integerSetting("TRUST_PROXY_HOPS", 0, 0, 10),
     port: integerSetting("PORT", 4001, 0, 65535),

@@ -18,7 +18,8 @@ export function createFirmwareWorker(
   app.disable("x-powered-by");
   if (trustProxyHops) app.set("trust proxy", trustProxyHops);
   app.use(helmet(), cors(corsOptions({ corsOrigins })));
-  app.get("/api/v1/health", (_req, res) => {
+  app.get("/livez", (_req, res) => res.json({ status: "ok" }));
+  app.get(["/readyz", "/api/v1/health"], (_req, res) => {
     res
       .set("Cache-Control", "no-store")
       .status(service.available ? 200 : 503)
@@ -43,6 +44,13 @@ async function start() {
   const service = createFirmwareService({
     enabled: true,
     root: process.env.KIDO_COMPILER_ROOT,
+    queueSize: integerSetting("KIDO_FIRMWARE_QUEUE_SIZE", 4, 0, 32),
+    queueTimeoutMs: integerSetting(
+      "KIDO_FIRMWARE_QUEUE_TIMEOUT_MS",
+      120000,
+      1000,
+      300000,
+    ),
     timeoutMs: integerSetting(
       "KIDO_FIRMWARE_TIMEOUT_MS",
       600000,
@@ -66,6 +74,7 @@ async function start() {
     if (closing) return;
     closing = true;
     server.close();
+    setTimeout(() => server.closeAllConnections(), 10000).unref();
     void service.close();
   }
   process.once("SIGINT", shutdown);

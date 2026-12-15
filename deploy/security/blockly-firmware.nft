@@ -1,0 +1,17 @@
+table inet blockly_firmware
+flush table inet blockly_firmware
+
+table inet blockly_firmware {
+    chain host_input {
+        type filter hook input priority -10; policy accept;
+        iifname "br-blockly-fw" ct state established,related accept
+        iifname "br-blockly-fw" drop
+    }
+
+    chain routed {
+        type filter hook forward priority -10; policy accept;
+        iifname "br-blockly-fw" ct state established,related accept
+        iifname "br-blockly-fw" drop
+        oifname "br-blockly-fw" ct state new drop
+    }
+}

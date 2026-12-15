@@ -50,6 +50,9 @@ export default function firmwareRouter(service, corsOrigins) {
     },
     json({ limit: "512kb" }),
     async (req, res) => {
+      const request = new AbortController();
+      const disconnect = () => request.abort();
+      res.once("close", disconnect);
       let heartbeat;
       let logBytes = 0;
 
@@ -78,7 +81,7 @@ export default function firmwareRouter(service, corsOrigins) {
       }
 
       try {
-        await service.start(req.body, emit);
+        await service.start(req.body, emit, request.signal);
       } catch (error) {
         if (res.destroyed) return;
         const status = Object.hasOwn(httpStatuses, error?.code)
@@ -100,6 +103,7 @@ export default function firmwareRouter(service, corsOrigins) {
           message,
         });
       } finally {
+        res.off("close", disconnect);
         clearInterval(heartbeat);
         if (res.headersSent && !res.writableEnded && !res.destroyed) res.end();
       }
