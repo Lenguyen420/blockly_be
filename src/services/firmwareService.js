@@ -7,13 +7,15 @@ const defaultProjectRoot = fileURLToPath(
 
 export class FirmwareUnavailableError extends Error {
   constructor() {
-    super("Trình biên dịch firmware chưa sẵn sàng trên backend Windows.");
+    super("Dịch vụ biên dịch firmware chưa sẵn sàng.");
     this.code = "unavailable";
   }
 }
 
 export function createFirmwareService(config) {
-  const available = Boolean(config?.enabled && process.platform === "win32");
+  const available = Boolean(
+    config?.enabled && ["linux", "win32"].includes(process.platform),
+  );
   const shutdown = new AbortController();
   let loading;
   let activeBuild;
@@ -53,6 +55,10 @@ export function createFirmwareService(config) {
 
   return {
     available,
+    async prepare() {
+      if (!available) throw new FirmwareUnavailableError();
+      await load();
+    },
     async start(input, emit) {
       if (!available || shutdown.signal.aborted)
         throw new FirmwareUnavailableError();

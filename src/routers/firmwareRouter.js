@@ -35,7 +35,7 @@ export default function firmwareRouter(service, corsOrigins) {
           res,
           503,
           "unavailable",
-          "Bật trình biên dịch firmware trên backend Windows.",
+          "Dịch vụ biên dịch chưa được cấu hình cho API này.",
         );
       }
       if (!req.is("application/json")) {

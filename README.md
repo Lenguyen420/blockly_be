@@ -90,15 +90,32 @@ Dữ liệu API dùng các kiểu của `kido_code_blockly/src/types/studio.ts`.
 - Telemetry và lệnh nhận `{ channelId, value }`. Có thể gửi các trường của kiểu `Telemetry` hoặc `Command` để giữ ID và mốc thời gian từ client. Dùng lại `id` hoặc `commandId` với cùng dữ liệu để gửi lại an toàn trong thời gian bản ghi còn trong lịch sử. Lịch sử giữ 60 lệnh gần nhất mỗi thiết bị và 60 mẫu nhận gần nhất mỗi kênh.
 - Lệnh mô phỏng trả `{ data: { commandId, status, reportedValue?, error? } }`. Lệnh hết hạn trả trạng thái `expired`.
 
-### Biên dịch firmware trên backend Windows
+### Dịch vụ biên dịch firmware từ xa
 
-1. Cài ESP-IDF 5.5.4 hoặc PlatformIO Core trên máy chạy backend. Đặt repo `kido_code_blockly` cùng cấp với `blockly_be`. Dùng `KIDO_COMPILER_ROOT` nếu repo nằm ở đường dẫn khác. Với PlatformIO, đặt `esp32_Devkit_M1` cạnh repo `kido_code_blockly`.
-2. Đặt `KIDO_FIRMWARE_ENABLED=1` trong `.env` và khởi động lại backend. Nếu cần, đặt `KIDO_ESPRESSIF_ROOT`, `KIDO_PIO_EXE` hoặc `KIDO_POWERSHELL_EXE` để trỏ đến toolchain.
-3. Cấu hình URL backend trong frontend và thêm origin của frontend vào `CORS_ORIGINS`. Bật chức năng biên dịch trên máy Windows trong mạng tin cậy. Cấu hình Docker Linux và Vercel phục vụ API Studio.
+API Studio hiện tại trên Vercel tiếp tục phục vụ dữ liệu MongoDB. Dịch vụ biên dịch là container riêng, có ESP-IDF 5.5.4 và PlatformIO Core. Container chỉ nhận IR Blockly và không yêu cầu `MONGODB_URI`.
+
+Đặt hai checkout `blockly_be` và `kido_code_blockly` cùng cấp trên máy chủ hoặc trong pipeline xây dựng image. Từ checkout backend:
+
+```sh
+docker buildx build --load --build-context studio=../kido_code_blockly \
+  -f deploy/firmware/Dockerfile -t blockly-firmware .
+docker run -d --name blockly-firmware --restart unless-stopped \
+  -e CORS_ORIGINS=https://kidocodeblockly.vercel.app \
+  -p 127.0.0.1:4001:4001 blockly-firmware
+```
+
+Trỏ reverse proxy HTTPS trên máy chủ tới cổng container. Có thể triển khai cùng image lên một dịch vụ container có URL HTTPS. Đặt `PORT` theo yêu cầu của nơi triển khai và dùng một replica cho mỗi vùng lưu thư mục build. `GET /api/v1/health` của container phải trả `service: blockly-firmware`. Dùng `CORS_ORIGINS` để khai báo origin frontend và `KIDO_FIRMWARE_TIMEOUT_MS` nếu cần chỉnh thời hạn build. Container có giới hạn mặc định 10 yêu cầu biên dịch mỗi phút theo IP. Chỉ đặt `TRUST_PROXY_HOPS` theo số hop của reverse proxy do bạn kiểm soát.
+
+Trên project frontend, lưu kiểu **Config** cho hai biến rồi redeploy:
+
+```dotenv
+NEXT_PUBLIC_KIDO_API_URL=https://blocklybe.vercel.app/api/v1
+NEXT_PUBLIC_KIDO_FIRMWARE_API_URL=https://<tên-miền-dịch-vụ-biên-dịch>/api/v1
+```
 
 `POST /api/v1/firmware/compile` nhận JSON `{ board, compiler, program }`. Bo mạch hợp lệ gồm `esp32-devkit-v1`, `esp32-s3` và `esp32-c3`. Trình biên dịch gồm `esp-idf` (mặc định) hoặc `platformio`. `program` là IR Blockly phiên bản 1. Giới hạn request là 512 KiB. Backend chạy một lượt build tại một thời điểm và trả 409 khi trình biên dịch đang bận.
 
-Phản hồi `application/x-ndjson` gửi các sự kiện `timing` và `line`, kết thúc bằng `success` chứa mảng ảnh firmware hoặc `error` chứa mã và thông báo lỗi. Mỗi ảnh có địa chỉ flash, dữ liệu Base64 và mã kiểm tra. Trình duyệt dùng ảnh này để nạp USB hoặc Bluetooth OTA.
+Phản hồi `application/x-ndjson` gửi các sự kiện `timing` và `line`, kết thúc bằng `success` chứa mảng ảnh firmware hoặc `error` chứa mã và thông báo lỗi. Mỗi ảnh có địa chỉ flash, dữ liệu Base64 và mã kiểm tra. Trình duyệt dùng ảnh này để nạp USB hoặc Bluetooth OTA. Reverse proxy phải chuyển luồng NDJSON và cho phép thời gian phản hồi phù hợp với thời hạn biên dịch.
 
 ### Thử tạo dự án
 
