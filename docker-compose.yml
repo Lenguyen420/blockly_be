@@ -59,10 +59,12 @@ services:
       KIDO_FIRMWARE_TIMEOUT_MS: ${KIDO_FIRMWARE_TIMEOUT_MS:-600000}
       PLATFORMIO_RUN_JOBS: "${FIRMWARE_BUILD_JOBS:-2}"
       PLATFORMIO_SETTING_ENABLE_TELEMETRY: "no"
-      PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL: "0"
+      PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL: "3650"
       CCACHE_MAXSIZE: 1G
+      TMPDIR: /run/kido-tmp
     tmpfs:
       - /tmp:size=256m,mode=1777,nosuid,nodev
+      - /run/kido-tmp:size=128m,mode=1777,exec,nosuid,nodev
     cpus: "${FIRMWARE_CPUS:-2}"
     cpuset: "${FIRMWARE_CPUSET:-0-1}"
     mem_limit: ${FIRMWARE_MEMORY:-4g}
