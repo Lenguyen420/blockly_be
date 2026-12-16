@@ -90,6 +90,12 @@ Dữ liệu API dùng các kiểu của `kido_code_blockly/src/types/studio.ts`.
 - Telemetry và lệnh nhận `{ channelId, value }`. Có thể gửi các trường của kiểu `Telemetry` hoặc `Command` để giữ ID và mốc thời gian từ client. Dùng lại `id` hoặc `commandId` với cùng dữ liệu để gửi lại an toàn trong thời gian bản ghi còn trong lịch sử. Lịch sử giữ 60 lệnh gần nhất mỗi thiết bị và 60 mẫu nhận gần nhất mỗi kênh.
 - Lệnh mô phỏng trả `{ data: { commandId, status, reportedValue?, error? } }`. Lệnh hết hạn trả trạng thái `expired`.
 
+### Biên dịch firmware ESP32 trên Windows
+
+Đặt `blockly_be` và `kido_code_blockly` cùng cấp, cài toolchain ESP32, rồi đặt `KIDO_FIRMWARE_ENABLED=1` trong `.env` của backend. Nếu cổng mặc định đang được dùng, chọn một `PORT` khác. Thêm địa chỉ Studio local vào `CORS_ORIGINS` của backend.
+
+Trong `kido_code_blockly/.env.development.local`, đặt `NEXT_PUBLIC_KIDO_FIRMWARE_API_URL` thành `http://127.0.0.1:<PORT>/api/v1` với cổng thực tế của backend. Nếu dùng backend local cho danh mục bo mạch và dự án, đặt `NEXT_PUBLIC_KIDO_API_URL` cùng địa chỉ. Khởi động lại backend và Studio. Cả USB và Bluetooth OTA sẽ lấy firmware từ backend local khi mở Studio ở `localhost`.
+
 ### Dịch vụ biên dịch firmware từ xa
 
 Xem [DEPLOY.md](DEPLOY.md) để triển khai cả hai dịch vụ trên VPS Ubuntu với HTTPS và xác thực.

@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import cors from "cors";
 import express from "express";
@@ -56,14 +57,10 @@ export async function createApp(config = loadEnvironment()) {
   }
 }
 
-export function listen(app, port, host) {
-  return new Promise((resolve, reject) => {
-    const server = app.listen(port, host, () => {
-      server.off("error", reject);
-      resolve(server);
-    });
-    server.once("error", reject);
-  });
+export async function listen(app, port, host) {
+  const server = app.listen(port, host);
+  await once(server, "listening");
+  return server;
 }
 
 export async function closeApp(app, server) {

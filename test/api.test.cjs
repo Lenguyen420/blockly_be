@@ -1,7 +1,18 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
+const express = require("express");
 const { MongoMemoryServer } = require("mongodb-memory-server");
+
+test("khởi động báo EADDRINUSE khi cổng đã được sử dụng", async (t) => {
+  const { listen } = await import("../src/main.js");
+  const host = "127.0.0.1";
+  const server = await listen(express(), 0, host);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await assert.rejects(listen(express(), server.address().port, host), {
+    code: "EADDRINUSE",
+  });
+});
 
 test("API kết nối MongoDB qua MONGODB_URI", async (t) => {
   const { createApp, listen, closeApp } = await import("../src/main.js");
