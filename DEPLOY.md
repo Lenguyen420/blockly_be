@@ -214,6 +214,8 @@ sudo docker compose logs --tail=100 api firmware
 
 Chạy lại kiểm tra health, egress và build thật ở trên. Khi chỉnh file Nginx hoặc firewall, cài lại các file tương ứng ở bước 3 và 4, chạy `sudo systemctl restart blockly-firmware-firewall.service` hoặc `sudo nginx -t && sudo systemctl reload nginx`.
 
+Nếu bản cũ báo Git `dubious ownership` trong SDK ESP-IDF, build lại riêng firmware image và tạo lại container bằng `sudo docker compose build firmware` rồi `sudo docker compose up -d --no-deps firmware`. Image đã đăng ký các repository SDK cho user `kido`.
+
 Để quay lui, checkout hai revision đã lưu, giữ `.env`, sau đó chạy `sudo docker compose build` và `sudo docker compose up -d --wait`. Nếu đã thay cấu hình Nginx hoặc firewall, cài lại file từ revision tương ứng và kiểm tra trước khi mở lưu lượng.
 
 ## Chạy tạm khi chưa có toolchain

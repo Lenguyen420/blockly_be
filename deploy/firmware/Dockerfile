@@ -30,9 +30,21 @@ COPY --chown=kido:kido deploy/firmware/pio/ /opt/kido/esp32_Devkit_M1/
 RUN test -f /opt/kido/kido_code_blockly/firmware/esp32/main/kido_live_runtime.hpp \
     && test -f /opt/kido/kido_code_blockly/firmware/esp32/main/kido_live_io.hpp \
     && cp /opt/kido/kido_code_blockly/firmware/esp32/kido-ota.csv /opt/kido/esp32_Devkit_M1/kido-ota.csv \
+    && printf '%s\n' 1 > "$KIDO_COMPILER_ROOT/firmware/esp32/version.txt" \
+    && printf '%s\n' 1 > /opt/kido/esp32_Devkit_M1/version.txt \
     && chown -R kido:kido /opt/kido/esp32_Devkit_M1 /opt/kido/kido_code_blockly /opt/kido/pio-core
 
 USER kido
+# The base image's SDK and its submodules are owned by root.
+RUN sdk_dir="$(cd "${IDF_PATH:?}" && pwd -P)" \
+    && find "$sdk_dir" -name .git -prune -exec sh -ec ' \
+      for git_dir in "$@"; do \
+        git config --global --add safe.directory "${git_dir%/.git}"; \
+      done' sh {} + \
+    && if test -e "$IDF_PATH/components/openthread/openthread/.git"; then \
+      git -C "$IDF_PATH/components/openthread/openthread" rev-parse --git-dir >/dev/null; \
+    fi
+
 # A first build installs tools and Python dependencies that pkg install alone can miss.
 RUN for board in esp32dev esp32-s3-devkitm-1 esp32-c3-devkitm-1; do \
       "$KIDO_PIO_EXE" run --project-dir /opt/kido/esp32_Devkit_M1 --environment "$board" --jobs 2 || exit 1; \
