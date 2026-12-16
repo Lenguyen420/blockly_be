@@ -193,6 +193,46 @@ test("Guest Mode tự cấp token, kiểm tra thời hạn và giới hạn theo
   assert.equal((await post("compile")).status, 429);
 });
 
+test("compiler worker rejects images without Live Runtime or BLE OTA", async (t) => {
+  const fs = require("node:fs/promises");
+  const path = require("node:path");
+  const { createFirmwareService } =
+    await import("../src/services/firmwareService.js");
+  const root = await fs.mkdtemp(
+    path.join(require("node:os").tmpdir(), "blockly-runtime-"),
+  );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const dir = path.join(root, "src/services/compiler/server");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(root, "tsconfig.json"), "{}");
+  await fs.writeFile(
+    path.join(dir, "firmware-compiler.ts"),
+    'export function createFirmwareCompiler() { return { start: (firmware, emit) => emit({ type: "success", firmware }) }; }',
+  );
+
+  const service = createFirmwareService({ enabled: true, root });
+  t.after(() => service.close());
+  const events = [];
+  const compile = (firmware) =>
+    service.start(firmware, (event) => events.push(event));
+  const application = {
+    otaApplication: true,
+    data: Buffer.from("KIDO/1 LIVE \0KIDO/1 ACK \0kido_live\0").toString(
+      "base64",
+    ),
+  };
+  await compile([{ ...application, data: "AA==" }]);
+  await compile([{ ...application, otaApplication: false }]);
+  await compile([application]);
+  assert.deepEqual(
+    events.map(({ type }) => type),
+    ["error", "error", "success"],
+  );
+  assert.equal(events[0].code, "build_failed");
+  assert.equal(events[1].code, "build_failed");
+  assert.deepEqual(events[2].firmware, [application]);
+});
+
 test("Hàng đợi chỉ chạy một build, từ chối khi đầy và hết hạn", async (t) => {
   const fs = require("node:fs/promises");
   const path = require("node:path");

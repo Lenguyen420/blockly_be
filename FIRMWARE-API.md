@@ -18,6 +18,7 @@ Base URL là `https://firmware.blockly.skilltripx.com.vn/api/v1/firmware`. Nginx
 - Compiler mặc định là `esp-idf`, lựa chọn còn lại là `platformio`.
 - HTTP 200 trả stream `application/x-ndjson`. Đọc từng dòng JSON, bỏ dòng trống heartbeat. Các event `timing` và `line` báo tiến độ. Stage `Cache Lookup` có trường `cache` nhận `hit`, `miss` hoặc `unavailable`.
 - Chỉ coi là thành công khi nhận `{"type":"success","firmware":[...]}`. Mỗi vùng flash có `address` dạng số, `data` base64, `md5` và có thể có `chunkMd5`, `otaApplication`. Giữ nguyên địa chỉ từng vùng khi nạp.
+- Mỗi kết quả thành công có một ảnh `otaApplication` chứa chương trình Blockly cùng Live Runtime và BLE OTA. Worker kiểm tra cả ảnh mới build lẫn ảnh lấy từ cache.
 - Event `{"type":"error","code":"build_failed","message":"..."}` hoặc mất kết nối trước success là thất bại.
 
 ## Token tùy chọn

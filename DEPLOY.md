@@ -35,14 +35,16 @@ sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/blockly
 cd /opt/blockly
 git clone https://github.com/Lenguyen420/blockly_be.git
 git clone https://github.com/Lenguyen420/kido_code_blockly.git
-git -C kido_code_blockly checkout --detach b20200fd01898a20c2f60267828326a97e173643
+# Checkout revision Studio đã kiểm thử có firmware/esp32/main/kido_live_runtime.hpp.
+# git -C kido_code_blockly checkout --detach REVISION_STUDIO_DA_KIEM_THU
+test -f kido_code_blockly/firmware/esp32/main/kido_live_runtime.hpp
 cd blockly_be
 umask 077
 install -m 600 .env.example .env
 nano .env
 ```
 
-Chạy bước tạo `.env` khi thiết lập lần đầu. Dùng revision backend chứa file triển khai này. Checkout Studio ở trên cung cấp generator IR, compiler và runtime nạp, được đọc lúc build image. Cấu hình tối thiểu trong `.env` trên VPS như sau.
+Chạy bước tạo `.env` khi thiết lập lần đầu. Dùng revision backend chứa file triển khai này. Build context `studio` cung cấp generator IR, compiler và template ESP32 có Live Runtime và BLE OTA. Khi đổi revision Studio, cần build lại image `firmware`. Cấu hình tối thiểu trong `.env` trên VPS như sau.
 
 ```dotenv
 MONGODB_URI='mongodb+srv://USER:PASSWORD@CLUSTER/blockly?retryWrites=true&w=majority'

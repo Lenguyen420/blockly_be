@@ -70,6 +70,12 @@ async function compile(compiler) {
   assert.ok(ota, "Thiếu application cho Bluetooth OTA");
   const app = Buffer.from(ota.data, "base64");
   assert.equal(app[0], 0xe9);
+  for (const signature of ["KIDO/1 LIVE ", "KIDO/1 ACK ", "kido_live"]) {
+    assert.ok(
+      app.includes(signature),
+      `Application thiếu Live Runtime (${signature})`,
+    );
+  }
   assert.ok(
     app.includes(marker),
     "Firmware thiếu chuỗi kiểm tra từ IR vừa gửi",

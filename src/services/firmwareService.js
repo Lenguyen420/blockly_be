@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 const defaultProjectRoot = fileURLToPath(
   new URL("../../../kido_code_blockly", import.meta.url),
 );
+const liveMarkers = ["KIDO/1 LIVE ", "KIDO/1 ACK ", "kido_live"];
 
 export class FirmwareUnavailableError extends Error {
   constructor() {
@@ -66,7 +67,25 @@ export function createFirmwareService(config) {
     const compiler = await load();
     shutdown.signal.throwIfAborted();
     signal?.throwIfAborted();
-    await compiler.start(input, emit);
+    await compiler.start(input, (event) => {
+      if (event.type === "success") {
+        const otaImages = event.firmware.filter(
+          (image) => image.otaApplication,
+        );
+        const app =
+          otaImages.length === 1 && Buffer.from(otaImages[0].data, "base64");
+        if (!app || !liveMarkers.every((marker) => app.includes(marker))) {
+          emit({
+            type: "error",
+            code: "build_failed",
+            message:
+              "Application thiếu Live Runtime hoặc BLE OTA. Cần cập nhật template firmware Studio.",
+          });
+          return;
+        }
+      }
+      emit(event);
+    });
   }
 
   function dispatch() {

@@ -25,9 +25,11 @@ RUN useradd --system --create-home kido \
 COPY --from=studio --chown=kido:kido tsconfig.json /opt/kido/kido_code_blockly/
 COPY --from=studio --chown=kido:kido src/ /opt/kido/kido_code_blockly/src/
 COPY --from=studio --chown=kido:kido firmware/esp32/CMakeLists.txt firmware/esp32/kido-ota.csv firmware/esp32/sdkconfig.defaults /opt/kido/kido_code_blockly/firmware/esp32/
-COPY --from=studio --chown=kido:kido firmware/esp32/main/CMakeLists.txt firmware/esp32/main/main.cpp firmware/esp32/main/*.hpp /opt/kido/kido_code_blockly/firmware/esp32/main/
+COPY --from=studio --chown=kido:kido firmware/esp32/main/ /opt/kido/kido_code_blockly/firmware/esp32/main/
 COPY --chown=kido:kido deploy/firmware/pio/ /opt/kido/esp32_Devkit_M1/
-RUN cp /opt/kido/kido_code_blockly/firmware/esp32/kido-ota.csv /opt/kido/esp32_Devkit_M1/kido-ota.csv \
+RUN test -f /opt/kido/kido_code_blockly/firmware/esp32/main/kido_live_runtime.hpp \
+    && test -f /opt/kido/kido_code_blockly/firmware/esp32/main/kido_live_io.hpp \
+    && cp /opt/kido/kido_code_blockly/firmware/esp32/kido-ota.csv /opt/kido/esp32_Devkit_M1/kido-ota.csv \
     && chown -R kido:kido /opt/kido/esp32_Devkit_M1 /opt/kido/kido_code_blockly /opt/kido/pio-core
 
 USER kido
