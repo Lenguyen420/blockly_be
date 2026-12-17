@@ -89,7 +89,7 @@ test("API kết nối MongoDB qua MONGODB_URI", async (t) => {
     const { data: boards } = await api("GET", "/boards", 200);
     assert.deepEqual(
       boards.map(({ id }) => id),
-      ["esp32-devkit-v1", "esp32-s3", "esp32-c3", "yolobit-rover"],
+      ["esp32-devkit-v1", "esp32-s3", "esp32-c3", "yolobit", "yolobit-rover"],
     );
     const { data: template } = await api("GET", "/templates/auto-light", 200);
     assert.equal(template.workspace.blocks.blocks[1].type, "kido_forever");
@@ -100,9 +100,35 @@ test("API kết nối MongoDB qua MONGODB_URI", async (t) => {
     );
     assert.deepEqual(
       extensions.map(({ id }) => id),
-      ["rover"],
+      ["rover", "homebit-v3"],
     );
+    for (const { id } of boards) {
+      const { data } = await api("GET", "/extensions?boardId=" + id, 200);
+      assert.ok(data.some(({ id }) => id === "homebit-v3"));
+    }
     await api("GET", "/boards/unknown", 404);
+  });
+
+  await t.test("tạo và lưu dự án Yolo:Bit với đúng mã bo mạch", async (t) => {
+    const { data: created } = await api("POST", "/projects", 201, {
+      name: "Yolo:Bit mới",
+      boardId: "yolobit",
+    });
+    const path = "/projects/" + created.id;
+    t.after(() => api("DELETE", path, 204));
+    assert.equal(created.boardId, "yolobit");
+    assert.deepEqual(
+      created.workspace.blocks.blocks.map(({ type }) => type),
+      ["kido_start"],
+    );
+    const { data: updated } = await api("PATCH", path, 200, {
+      boardId: "yolobit",
+      description: "Đã chỉnh",
+    });
+    assert.equal(updated.boardId, "yolobit");
+    const { data: stored } = await api("GET", path, 200);
+    assert.equal(stored.boardId, "yolobit");
+    assert.equal(stored.description, "Đã chỉnh");
   });
 
   await t.test("lưu toàn bộ dự án Blockly và cập nhật đồng thời", async () => {

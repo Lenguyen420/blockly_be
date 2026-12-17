@@ -1,5 +1,10 @@
 export const virtualBoardIds = ["esp32-devkit-v1", "esp32-s3"];
-export const boardIds = [...virtualBoardIds, "esp32-c3", "yolobit-rover"];
+export const boardIds = [
+  ...virtualBoardIds,
+  "esp32-c3",
+  "yolobit",
+  "yolobit-rover",
+];
 
 export const boards = [
   {
@@ -33,6 +38,19 @@ export const boards = [
     demoMapping: { GPIO2: "LED ngoài ảo", GPIO4: "Cảm biến ánh sáng ảo" },
   },
   {
+    id: "yolobit",
+    label: "Yolo:Bit",
+    virtual: false,
+    pins: [],
+    demoMapping: {},
+    hardware: {
+      transport: "Web Serial / Bluetooth",
+      firmware: "MicroPython",
+      baudRate: 115200,
+      capabilities: ["USB", "Bluetooth", "Thư viện mở rộng"],
+    },
+  },
+  {
     id: "yolobit-rover",
     label: "Yolo:Bit Rover",
     virtual: false,
@@ -56,7 +74,7 @@ export const boards = [
 
 export function starterWorkspace(boardId) {
   const blocks = [{ type: "kido_start", id: "start", x: 28, y: 28 }];
-  if (boardId !== "yolobit-rover")
+  if (boardId !== "yolobit" && boardId !== "yolobit-rover")
     blocks.push({ type: "kido_forever", id: "forever", x: 28, y: 135 });
   return { blocks: { languageVersion: 0, blocks } };
 }
@@ -179,6 +197,25 @@ export const extensions = [
       upstream: roverSource,
     },
     source: { ...roverSource, version: "1.2.0" },
+  },
+  {
+    id: "homebit-v3",
+    entry: {
+      id: "homebit-v3",
+      label: "HOME:BIT V3",
+      version: "1.0.0",
+      boardIds,
+      category: "Nhà thông minh",
+      tags: "homebit dht20 lcd rgb quạt lửa ánh sáng chuyển động hồng ngoại",
+      description:
+        "Các khối cho cảm biến, LCD, đèn RGB, quạt, còi và điều khiển hồng ngoại của bộ HOME:BIT V3.",
+      capabilities: {
+        hardware:
+          "Yolo:Bit và Rover dùng driver .py. ESP32 cấu hình GPIO và I²C.",
+        exportCode:
+          "MicroPython cho Yolo:Bit/Rover, ESP-IDF hoặc PlatformIO cho ESP32.",
+      },
+    },
   },
   ...boards
     .filter(({ id }) => virtualBoardIds.includes(id))
