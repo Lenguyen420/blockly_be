@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import cors from "cors";
-import express from "express";
+import express from "express"; 
 import helmet from "helmet";
 import { corsOptions, protectBrowserWrites } from "./config/cors.js";
 import connectDB from "./config/database.js";
