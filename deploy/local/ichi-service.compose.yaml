@@ -1,0 +1,39 @@
+services:
+  ichi-iot:
+    build:
+      context: ../../services/ichi-iot
+    profiles: [ichi-service]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:${ICHI_PORT:-4002}:4002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      ichi-mosquitto:
+        condition: service_healthy
+    env_file:
+      - ${ICHI_LOCAL_ENV_FILE:-../../services/ichi-iot/.env}
+    environment:
+      ICHI_HOST: 0.0.0.0
+      ICHI_PORT: "4002"
+      ICHI_MQTT_URL: mqtt://ichi-mosquitto:1883
+      ICHI_MQTT_USERNAME: ${ICHI_MQTT_USERNAME:-ichi-iot}
+      ICHI_MQTT_ADMIN_USERNAME: ${ICHI_MQTT_ADMIN_USERNAME:-admin}
+      ICHI_MQTT_PASSWORD: ""
+      ICHI_MQTT_ADMIN_PASSWORD: ""
+      ICHI_MQTT_PASSWORD_FILE: /run/secrets/ichi_mqtt_password
+      ICHI_MQTT_ADMIN_PASSWORD_FILE: /run/secrets/ichi_mqtt_admin_password
+      MONGODB_URI: ${MONGODB_URI:?Supply the existing MongoDB URI reachable from the container}
+    secrets:
+      - ichi_mqtt_password
+      - ichi_mqtt_admin_password
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

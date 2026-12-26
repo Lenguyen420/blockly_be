@@ -1,0 +1,41 @@
+name: ichi-production
+
+services:
+  ichi-iot:
+    image: ${ICHI_IMAGE:?Supply a verified Ichi image tag or digest}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    cpus: ${ICHI_CPUS:-1.0}
+    mem_limit: ${ICHI_MEMORY:-512m}
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${ICHI_PORT:-4002}:4002"
+    env_file:
+      - ${ICHI_PRODUCTION_ENV_FILE:-./production.env}
+    environment:
+      ICHI_HOST: 0.0.0.0
+      ICHI_PORT: "4002"
+      MONGODB_URI_FILE: /run/secrets/ichi_mongo
+      ICHI_MQTT_PASSWORD_FILE: /run/secrets/ichi_mqtt
+      ICHI_MQTT_ADMIN_PASSWORD_FILE: /run/secrets/ichi_mqtt_admin
+    secrets:
+      - ichi_mongo
+      - ichi_mqtt
+      - ichi_mqtt_admin
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+secrets:
+  ichi_mongo:
+    file: ${ICHI_MONGO_SECRET:?Supply a MongoDB URI file}
+  ichi_mqtt:
+    file: ${ICHI_MQTT_SECRET:?Supply a broker service password file}
+  ichi_mqtt_admin:
+    file: ${ICHI_MQTT_ADMIN_SECRET:?Supply a broker admin password file}

@@ -1,0 +1,7 @@
+dependencies:
+  espressif/mqtt:
+    version: "1.2.0"
+    require: private
+  espressif/cjson:
+    version: "1.7.19~2"
+    require: private

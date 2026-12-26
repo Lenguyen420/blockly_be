@@ -1,0 +1,15 @@
+services:
+  ichi-mosquitto:
+    entrypoint: ["/bin/sh", "/ichi/start-dynsec.sh"]
+    secrets:
+      - ichi_mqtt_admin_password
+    healthcheck:
+      test:
+        [
+          "CMD", "mosquitto_ctrl", "-o", "/run/ichi-mosquitto/admin.conf",
+          "-h", "127.0.0.1", "dynsec", "getDefaultACLAccess"
+        ]
+
+secrets:
+  ichi_mqtt_admin_password:
+    environment: ICHI_MQTT_ADMIN_PASSWORD

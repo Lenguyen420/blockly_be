@@ -1,0 +1,43 @@
+name: ichi-local
+
+services:
+  ichi-mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    entrypoint: ["/bin/sh", "/ichi/start.sh"]
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:${ICHI_MQTT_PORT:-1883}:1883"
+    environment:
+      ICHI_MQTT_USERNAME: ${ICHI_MQTT_USERNAME:-ichi-iot}
+    secrets:
+      - ichi_mqtt_password
+    volumes:
+      - ./ichi-mosquitto:/ichi:ro
+      - ichi-mosquitto-data:/mosquitto/data
+    tmpfs:
+      - /run/ichi-mosquitto
+    healthcheck:
+      test:
+        [
+          "CMD", "mosquitto_pub", "-o", "/run/ichi-mosquitto/client.conf",
+          "-V", "mqttv5", "-h", "127.0.0.1", "-t", "ichi/local/health", "-q", "1", "-n"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+secrets:
+  ichi_mqtt_password:
+    environment: ICHI_MQTT_PASSWORD
+
+volumes:
+  ichi-mosquitto-data:
