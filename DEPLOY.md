@@ -4,8 +4,12 @@
 | --- | --- | --- |
 | Studio API | https://api.blockly.skilltripx.com.vn/api/v1 | `127.0.0.1:3000` |
 | Firmware API | https://firmware.blockly.skilltripx.com.vn/api/v1 | `127.0.0.1:3050` |
+| Ichi IoT | https://iot.skilltripx.com.vn/api/v1/iot | `127.0.0.1:4004` |
+| MQTT TLS | `mqtts://iot.skilltripx.com.vn:8883` | TCP 8883 |
 
-Compose chạy hai service từ cùng checkout backend. MongoDB vẫn dùng database và collection hiện tại qua `MONGODB_URI`. Firmware chạy dưới người dùng riêng, trên bridge riêng, với firewall chặn kết nối do compiler khởi tạo tới VPS, MongoDB và Internet. Hai cổng Docker chỉ mở trên loopback. Nginx dùng HTTP Basic cho API dữ liệu và [Guest Mode](FIRMWARE-API.md) cho firmware và loại bỏ header xác thực, cookie trước khi chuyển request.
+Xem [triển khai Ichi IoT](deploy/ichi/DEPLOY.md) để bật profile `ichi` trên VPS.
+
+Compose mặc định chạy hai service từ cùng checkout backend. MongoDB vẫn dùng database và collection hiện tại qua `MONGODB_URI`. Firmware chạy dưới người dùng riêng, trên bridge riêng, với firewall chặn kết nối do compiler khởi tạo tới VPS, MongoDB và Internet. Hai cổng Docker chỉ mở trên loopback. Nginx dùng HTTP Basic cho API dữ liệu và [Guest Mode](FIRMWARE-API.md) cho firmware và loại bỏ header xác thực, cookie trước khi chuyển request.
 
 ## 1. Chuẩn bị VPS và DNS
 
@@ -51,7 +55,7 @@ MONGODB_URI='mongodb+srv://USER:PASSWORD@CLUSTER/blockly?retryWrites=true&w=majo
 CORS_ORIGINS=https://kidocodeblockly.vercel.app
 ```
 
-Dùng URI thật của database production, với tài khoản chỉ có quyền cần thiết trên database đó. Với Atlas, cấp quyền mạng cho IP egress của VPS. Với MongoDB hiện có trên VPS, dùng địa chỉ private mà container API truy cập được và giới hạn truy cập theo firewall. `127.0.0.1` trong container trỏ về container đó. Thêm origin frontend thực tế vào `CORS_ORIGINS` nếu có, phân tách bằng dấu phẩy và bỏ dấu `/` ở cuối. Compose đọc `.env` để nội suy từng biến. Chỉ service API nhận URI MongoDB. Tên người dùng và mật khẩu HTTP Basic nằm trên VPS.
+Dùng URI thật của database production, với tài khoản chỉ có quyền cần thiết trên database đó. Với Atlas, cấp quyền mạng cho IP egress của VPS. Với MongoDB hiện có trên VPS, dùng địa chỉ private mà container API truy cập được và giới hạn truy cập theo firewall. `127.0.0.1` trong container trỏ về container đó. Thêm origin frontend thực tế vào `CORS_ORIGINS` nếu có, phân tách bằng dấu phẩy và bỏ dấu `/` ở cuối. Compose đọc `.env` để nội suy từng biến. API và Ichi IoT dùng chung URI MongoDB khi bật profile ichi. Tên người dùng và mật khẩu HTTP Basic nằm trên VPS.
 
 ## 3. Firewall compiler và Docker Compose
 

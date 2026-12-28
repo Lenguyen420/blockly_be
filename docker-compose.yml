@@ -71,8 +71,75 @@ services:
     pids_limit: 256
     stop_grace_period: 20s
 
+  ichi-mosquitto:
+    <<: *service
+    profiles: [ichi]
+    image: eclipse-mosquitto:2.1.4-alpine
+    user: "1883:1883"
+    ports: ["8883:8883"]
+    networks:
+      ichi:
+        aliases: [iot.skilltripx.com.vn]
+    volumes:
+      - ./deploy/ichi/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ${ICHI_TLS_DIR:-/etc/blockly/ichi/tls}:/mosquitto/certs:ro
+      - ichi-mosquitto-data:/mosquitto/data
+    secrets: [ichi_mqtt_admin]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8883"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+    pids_limit: 64
+
+  ichi-iot:
+    <<: *service
+    profiles: [ichi]
+    build: ./services/ichi-iot
+    ports: ["127.0.0.1:4004:4004"]
+    networks: [ichi]
+    depends_on:
+      ichi-mosquitto:
+        condition: service_healthy
+    environment:
+      ICHI_HOST: 0.0.0.0
+      ICHI_PORT: "4004"
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI}
+      MONGODB_DNS_SERVERS: ${MONGODB_DNS_SERVERS:-}
+      ICHI_CORS_ORIGINS: ${ICHI_CORS_ORIGINS:-https://ichi.coder.skilltripx.com.vn}
+      ICHI_GUEST_TRUST_PROXY_HOPS: "1"
+      ICHI_GUEST_SIGNING_KEY_FILE: /run/secrets/ichi_guest
+      ICHI_MQTT_URL: mqtts://iot.skilltripx.com.vn:8883
+      ICHI_MQTT_USERNAME: ichi-iot
+      ICHI_MQTT_ADMIN_USERNAME: admin
+      ICHI_MQTT_PASSWORD_FILE: /run/secrets/ichi_mqtt
+      ICHI_MQTT_ADMIN_PASSWORD_FILE: /run/secrets/ichi_mqtt_admin
+    secrets: [ichi_guest, ichi_mqtt, ichi_mqtt_admin]
+    read_only: true
+    mem_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4004/health',{signal:AbortSignal.timeout(3000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 networks:
+  ichi:
   api:
   firmware:
     driver_opts:
       com.docker.network.bridge.name: br-blockly-fw
+
+volumes:
+  ichi-mosquitto-data:
+
+secrets:
+  ichi_guest:
+    file: ${ICHI_SECRET_DIR:-/etc/blockly/ichi}/guest
+  ichi_mqtt:
+    file: ${ICHI_SECRET_DIR:-/etc/blockly/ichi}/mqtt
+  ichi_mqtt_admin:
+    file: ${ICHI_SECRET_DIR:-/etc/blockly/ichi}/mqtt-admin
