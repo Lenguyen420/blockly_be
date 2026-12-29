@@ -1,0 +1,4 @@
+services:
+  ichi-mosquitto:
+    ports:
+      - "${ICHI_MQTT_LAN_IP:?Set the local Wi-Fi IPv4 address}:${ICHI_MQTT_PORT:-1883}:1883"
