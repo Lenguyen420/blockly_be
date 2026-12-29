@@ -57,7 +57,12 @@ export function guestHttp(guest, origins) {
     const refresh = cookie(req.headers, refreshName);
     if (refresh) {
       await guest.enforceRate("refresh", req.ip, 120, 60000);
-      return send(res, await guest.refresh(refresh));
+      try {
+        return send(res, await guest.refresh(refresh));
+      } catch (error) {
+        // Only an unbound bootstrap may replace an expired or revoked cookie.
+        if (error.status !== 401 || req.get("X-Ichi-Guest-Owner") !== undefined) throw error;
+      }
     }
     await guest.enforceRate("issue", req.ip, config.sessionsPerIpHour, 3600000);
     send(res, await guest.create(), 201);

@@ -140,8 +140,12 @@ test("Guest ownership, MQTT ACK, recovery, expiry and revocation", { timeout: 80
   const refreshName = "__Host-ichi_guest_refresh";
   const accessName = "__Host-ichi_guest_access";
   const oldRefresh = a.cookies.get(refreshName);
+  const guests = system.db.collection("ichi_guests");
+  const soon = new Date(Date.now() + 60_000);
+  await guests.updateOne({ _id: sessionA.guestId }, { $set: { "session.expiresAt": soon } });
   a.cookies.delete(accessName);
   assert.equal((await a.request("/guest/session/refresh", 200, start)).guestId, sessionA.guestId);
+  assert.ok((await guests.findOne({ _id: sessionA.guestId })).session.expiresAt > soon);
   assert.notEqual(a.cookies.get(refreshName), oldRefresh);
   await c.request("/guest/session/refresh", 401, { ...start, Cookie: oldRefresh });
   const { code } = await a.request("/guest/recovery-code", 201, start);
@@ -164,6 +168,8 @@ test("Guest ownership, MQTT ACK, recovery, expiry and revocation", { timeout: 80
   });
   await b.request("/devices", 401);
   await b.request("/guest/session/refresh", 401, start);
+  await b.request("/guest/session", 401, { ...start, "X-Ichi-Guest-Owner": sessionB.guestId });
+  await b.request("/guest/session", 429, start);
   for (const secret of [credential.token, code, oldRefresh.split("=")[1]])
     assert.equal(system.logContains(secret), false);
 });
