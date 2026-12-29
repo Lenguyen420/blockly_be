@@ -103,8 +103,11 @@ export async function createGuestSessions(db, config) {
       const owned = await guests.findOne(filter, { projection: { "session.version": 1, "session.expiresAt": 1 }, readPreference: "primary" });
       if (!owned || owned.session.expiresAt.getTime() - now.getTime() < 1000) throw invalid();
       const refresh = secret();
-      const result = await credentials(owned._id, owned.session, refresh, now);
-      const changed = await guests.updateOne(filter, { $set: { "session.refreshHash": digest(refresh) } }, write);
+      const expiresAt = new Date(now.getTime() + config.sessionDays * day);
+      const result = await credentials(owned._id, { ...owned.session, expiresAt }, refresh, now);
+      const changed = await guests.updateOne(filter, {
+        $set: { "session.refreshHash": digest(refresh), "session.expiresAt": expiresAt },
+      }, write);
       if (!changed.modifiedCount) throw invalid();
       return result;
     },
