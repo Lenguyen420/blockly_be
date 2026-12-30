@@ -1,0 +1,12 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const mod=import('../src/robolab-lessons/validation.js');
+const fixture=()=>({format:'robolab-guided-assembly-v59b',title:'Robot',goal:'Học',outcome:'Xong',master:{format:'robolab-master-v59a',assets:[],project:{title:'Robot',code:'',parts:[{id:'p1',type:'uno',x:0,y:0,z:0,r:0}],wires:[]}},info:{p1:{name:'Uno',purpose:'Điều khiển',principle:'Xử lý',placement:'Khung',notes:''}},steps:[{title:'Lắp',description:'Lắp Uno',partIds:['p1']}]});
+test('complete existing format',async()=>{const m=await mod;assert.equal(m.cleanPlan(fixture(),true).steps.length,1);});
+test('draft allowed, incomplete publish denied',async()=>{const m=await mod,p=fixture();p.steps[0].partIds=[];assert(m.cleanPlan(p));assert.throws(()=>m.cleanPlan(p,true));});
+test('duplicate and nonexistent IDs denied',async()=>{const m=await mod,p=fixture();p.steps[0].partIds=['p1','p1'];assert.throws(()=>m.cleanPlan(p));p.steps[0].partIds=['p2'];assert.throws(()=>m.cleanPlan(p));});
+test('missing STEP rejected',async()=>{const m=await mod,p=fixture();p.master.project.parts[0].type='step-abc';assert.throws(()=>m.cleanPlan(p));});
+test('invalid link rejected',async()=>{const m=await mod,p=fixture();p.master.project.joints=[{a:'p1',b:'p2'}];assert.throws(()=>m.cleanPlan(p));});
+test('student sees published only, never draft metadata',async()=>{const m=await mod,r={_id:'id',draft:{version:2,title:'Draft'},published:{version:1,title:'Public'},revision:3};assert.equal(m.metadata(r,'student').title,'Public');assert(!('revision' in m.metadata(r,'student')));assert.equal(m.metadata(r,'admin').title,'Draft');assert.equal(m.metadata({...r,published:null},'student'),null);assert.equal(m.metadata({...r,archived:true},'admin'),null);});
+test('revision parsing',async()=>{const m=await mod;assert.equal(m.expectedRevision('"2"'),2);for(const x of [undefined,'2','"0"','*','"1.2"'])assert.equal(m.expectedRevision(x),null);});
+test('pack encoded as UTF8 and roundtrip',async()=>{const m=await mod,p=fixture(),v=m.encodePlan(p);assert.equal(JSON.parse(v.data).goal,p.goal);assert.equal(v.data.length,Buffer.byteLength(JSON.stringify(v.plan)));});
+test('STEP payload retained',async()=>{const m=await mod,p=fixture();p.master.project.parts[0].type='step-abc';p.master.assets=[{id:'step-abc',name:'STEP',filename:'x.step',data:'YWJj'}];assert.equal(m.cleanPlan(p).master.assets[0].data,'YWJj');});
