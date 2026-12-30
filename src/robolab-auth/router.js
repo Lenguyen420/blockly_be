@@ -4,9 +4,9 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { HttpError } from '../utils/httpError.js';
 import { readyAuthModels } from './models.js';
-import { normalizeUsername, usernamePattern, validPassword, temporaryPassword, hashPassword, verifyPassword, sessionToken, hashToken, cookieName, readToken, SESSION_MS, sessionIsValid, publicUser } from './crypto.js';
+import { normalizeUsername, usernamePattern, validPassword, temporaryPassword, studentDefaultPassword, hashPassword, verifyPassword, sessionToken, hashToken, cookieName, readToken, SESSION_MS, sessionIsValid, publicUser } from './crypto.js';
 const username = z.string().max(80).transform(normalizeUsername).pipe(z.string().regex(usernamePattern));
-const password = z.string().refine(validPassword, 'Mật khẩu cần ít nhất 12 ký tự, tối đa 256 byte.');
+const password = z.string().refine(validPassword, 'Mật khẩu cần ít nhất 6 ký tự, tối đa 256 byte.');
 const name = z.string().trim().min(1).max(100);
 const className = z.string().trim().max(40);
 const loginSchema = z.strictObject({ username, password: z.string().min(1).max(256) });
@@ -41,7 +41,7 @@ export default function robolabAuthRouter(corsOrigins = '') {
     if (!sessionIsValid(session,user)) throw unauthorized();
     req.robolabUser = user; req.robolabSession = session; next();
   }
-  function changed(req,_res,next) { if(req.robolabUser.mustChangePassword) throw new HttpError(403,'Cần đổi mật khẩu tạm thời trước khi tiếp tục.'); next(); }
+  function changed(req,_res,next) { if(req.robolabUser.role==='admin' && req.robolabUser.mustChangePassword) throw new HttpError(403,'Cần đổi mật khẩu tạm thời trước khi tiếp tục.'); next(); }
   function admin(req,_res,next) { if(req.robolabUser.role!=='admin') throw new HttpError(403,'Chỉ quản trị viên được thực hiện.'); next(); }
   router.post('/auth/login',limit(10,15*60*1000),async(req,res)=>{
     const data=loginSchema.parse(req.body); const {User,Session}=await models(req);
@@ -59,6 +59,7 @@ export default function robolabAuthRouter(corsOrigins = '') {
     res.clearCookie(cookieName,cookieOptions()).status(204).end();
   });
   router.post('/auth/change-password',limit(10,15*60*1000),requireUser,async(req,res)=>{
+    if(req.robolabUser.role!=='admin') throw new HttpError(403,'Mật khẩu học sinh do quản trị viên quản lý.');
     const data=changeSchema.parse(req.body); const {User}=await models(req); const u=req.robolabUser;
     const current=await User.findById(u._id).select('+passwordHash').lean();
     if(!current || !await verifyPassword(data.currentPassword,current.passwordHash)) throw new HttpError(400,'Mật khẩu hiện tại không đúng.');
@@ -75,8 +76,8 @@ export default function robolabAuthRouter(corsOrigins = '') {
     res.json({data:rows.map(publicUser),page,total});
   });
   students.post('/',limit(30,15*60*1000),async(req,res)=>{
-    const data=createSchema.parse(req.body); const {User}=await models(req); const temp=temporaryPassword();
-    const user=await User.create({...data,role:'student',passwordHash:await hashPassword(temp),mustChangePassword:true});
+    const data=createSchema.parse(req.body); const {User}=await models(req); const temp=studentDefaultPassword();
+    const user=await User.create({...data,role:'student',passwordHash:await hashPassword(temp),mustChangePassword:false});
     res.status(201).json({data:publicUser(user),temporaryPassword:temp});
   });
   students.patch('/:id',async(req,res)=>{
@@ -87,7 +88,7 @@ export default function robolabAuthRouter(corsOrigins = '') {
   });
   students.post('/:id/reset-password',limit(30,15*60*1000),async(req,res)=>{
     const {User}=await models(req); const temp=temporaryPassword();
-    const u=await User.findOneAndUpdate({_id:idCheck(req.params.id),role:'student'},{$set:{passwordHash:await hashPassword(temp),mustChangePassword:true},$inc:{sessionVersion:1}},{new:true}).lean();
+    const u=await User.findOneAndUpdate({_id:idCheck(req.params.id),role:'student'},{$set:{passwordHash:await hashPassword(temp),mustChangePassword:false},$inc:{sessionVersion:1}},{new:true}).lean();
     if(!u) throw new HttpError(404,'Không tìm thấy học sinh.'); res.json({data:publicUser(u),temporaryPassword:temp});
   });
   router.use('/admin/users',students);
